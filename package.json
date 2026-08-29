@@ -6,17 +6,38 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@google/genai": "^2.16.0",
+    "@google/generative-ai": "^0.24.1",
+    "@prisma/adapter-pg": "^7.9.1",
+    "cheerio": "^1.2.0",
+    "dotenv": "^17.4.2",
+    "googleapis": "^174.0.1",
     "next": "16.3.0",
+    "next-swagger-doc": "^0.4.1",
+    "pdfkit": "^0.20.1",
+    "pdfkit-table": "^0.2.11",
+    "pg": "^8.23.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "robots-parser": "^3.0.1",
+    "swagger-ui-react": "^5.32.14"
   },
   "devDependencies": {
+    "@prisma/client": "^7.9.1",
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
-    "tailwindcss": "^4"
+    "jsdom": "^29.1.1",
+    "node-mocks-http": "^1.18.1",
+    "prisma": "^7.9.1",
+    "tailwindcss": "^4",
+    "vitest": "^4.1.10",
+    "zod": "^4.4.3"
   }
 }

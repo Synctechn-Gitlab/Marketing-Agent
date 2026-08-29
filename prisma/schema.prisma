@@ -1,0 +1,641 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Project {
+  id                String   @id @default(uuid())
+  project_name      String
+  website_url       String
+  normalized_domain String
+  target_region     String
+  target_language   String
+  status            String   @default("pending")
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  verifications   WebsiteVerification[]
+  crawl_jobs      CrawlJob[]
+  website_profile WebsiteProfile?
+  gsc_connection  GoogleSearchConsoleConnection?
+  gsc_sync_jobs      GSCSyncJob[]
+  gsc_search_data    GSCSearchAnalytics[]
+  gsc_site_wide_data GSCSearchAnalyticsSiteWide[]
+  keywords           Keyword[]
+  analysis_jobs   AnalysisJob[]
+  phase1_jobs     Phase1Job[]
+  phase1_2_jobs   Phase1_2Job[]
+  phase1_3_jobs   Phase1_3Job[]
+  phase14Jobs     Phase1_4Job[]
+}
+
+model GoogleSearchConsoleConnection {
+  id                      String    @id @default(uuid())
+  project_id              String    @unique
+  gsc_property_id         String?
+  connection_status       String    @default("pending") // pending, connected_pending_selection, connected, disconnected, expired
+  google_account_email    String?
+  encrypted_access_token  String?
+  encrypted_refresh_token String?
+  token_expiry            DateTime?
+  connected_at            DateTime?
+  last_sync_at            DateTime?
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+}
+
+model WebsiteVerification {
+  id                  String   @id @default(uuid())
+  project_id          String
+  checked_url         String
+  final_url           String?
+  status_code         Int?
+  https_enabled       Boolean  @default(false)
+  redirect_chain      Json?
+  response_time_ms    Int?
+  canonical_url       String?
+  robots_exists       Boolean  @default(false)
+  robots_url          String?
+  sitemap_exists      Boolean  @default(false)
+  sitemap_url         String?
+  verification_status String
+  error_message       String?
+  checked_at          DateTime @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+}
+
+model CrawlJob {
+  id                  String    @id @default(uuid())
+  project_id          String
+  status              String    @default("pending") // pending, running, completed, failed
+  total_pages_crawled Int       @default(0)
+  started_at          DateTime  @default(now())
+  completed_at        DateTime?
+  error_message       String?
+  config              Json? // Limits (max_pages, max_depth, timeout, crawl_delay)
+
+  project       Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  crawled_pages CrawledPage[]
+}
+
+model CrawledPage {
+  id                   String   @id @default(uuid())
+  job_id               String
+  url                  String
+  status_code          Int?
+  final_url            String?
+  title                String?
+  meta_description     String?
+  canonical_url        String?
+  h1                   Json?
+  h2                   Json?
+  h3                   Json?
+  visible_text_content String?
+  word_count           Int?
+  internal_links       Json?
+  external_links       Json?
+  image_count          Int?
+  images_missing_alt   Int?
+  structured_data      Json?
+  robots_meta          String?
+  crawled_at           DateTime @default(now())
+  error_message        String?
+
+  job CrawlJob @relation(fields: [job_id], references: [id], onDelete: Cascade)
+}
+
+model WebsiteProfile {
+  id                   String   @id @default(uuid())
+  project_id           String   @unique
+  business_description String?
+  industries           Json? // Array of { name: string, source_urls: string[] }
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  project         Project                @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  services        WebsiteService[]
+  topics          WebsiteTopic[]
+  locations       WebsiteLocation[]
+  important_pages WebsiteImportantPage[]
+}
+
+model GSCSyncJob {
+  id            String    @id @default(uuid())
+  project_id    String
+  status        String    @default("pending") // pending, running, completed, failed
+  sync_type     String // "historical" or "incremental"
+  start_date    DateTime
+  end_date      DateTime
+  started_at    DateTime?
+  completed_at  DateTime?
+  error_message String?
+  rows_synced   Int       @default(0)
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+}
+
+model GSCSearchAnalytics {
+  id                String   @id @default(uuid())
+  project_id        String
+  date              DateTime
+  query             String   @default("")
+  page              String   @default("")
+  country           String   @default("")
+  device            String   @default("")
+  search_appearance String   @default("")
+  clicks            Int
+  impressions       Int
+  ctr               Float
+  position          Float
+  fetched_at        DateTime @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, date, query, page, country, device, search_appearance], name: "unique_gsc_row")
+}
+
+model GSCSearchAnalyticsSiteWide {
+  id                String   @id @default(uuid())
+  project_id        String
+  date              DateTime
+  page              String   @default("")
+  clicks            Int
+  impressions       Int
+  ctr               Float
+  position          Float
+  fetched_at        DateTime @default(now())
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, date, page], name: "unique_gsc_site_wide_row")
+}
+
+model WebsiteService {
+  id          String  @id @default(uuid())
+  profile_id  String
+  name        String
+  description String?
+  source_urls Json?
+
+  profile WebsiteProfile @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+}
+
+model WebsiteTopic {
+  id          String @id @default(uuid())
+  profile_id  String
+  name        String
+  source_urls Json?
+
+  profile WebsiteProfile @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+}
+
+model WebsiteLocation {
+  id          String  @id @default(uuid())
+  profile_id  String
+  name        String
+  address     String?
+  source_urls Json?
+
+  profile WebsiteProfile @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+}
+
+model WebsiteImportantPage {
+  id               String @id @default(uuid())
+  profile_id       String
+  url              String
+  page_type        String // contact, blog, product, landing
+  confidence_score Float?
+
+  profile WebsiteProfile @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+}
+
+model Keyword {
+  id                 String @id @default(uuid())
+  project_id         String
+  keyword            String
+  normalized_keyword String
+  target_region      String
+  target_language    String
+
+  // State tracking: SUBMITTED, ANALYZING, APPROVED, REJECTED, ALTERNATIVES_PROVIDED, WAITING_FOR_APPROVAL
+  status String @default("SUBMITTED")
+
+  // AI Analysis Results
+  website_relevance     String? // High, Medium, Low
+  opportunity_score     String? // High, Medium, Low
+  is_recommended        Boolean?
+  recommendation_reason String?
+  alternatives          Json? // Suggested alternative keywords
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  project             Project                  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  content_strategy    ContentStrategy?
+  analysis_jobs       AnalysisJob[]
+  metrics             KeywordMetrics[]
+  raw_responses       RawProviderResponse[]
+  recommendation      ContentRecommendation?
+  phase1_jobs         Phase1Job[]
+  page_setup          PageSetupRecommendation?
+  phase1_2_jobs       Phase1_2Job[]
+  phase1_3_jobs       Phase1_3Job[]
+  serp_snapshots      SerpSnapshot[]
+  competitor_analyses CompetitorAnalysis[]
+  content_blueprints  ContentBlueprint[]
+  phase14Job          Phase1_4Job?
+  contentDraft        ContentDraft?
+  content_type_rec    ContentTypeRecommendation?
+
+  @@unique([project_id, normalized_keyword, target_region, target_language], name: "unique_project_keyword")
+}
+
+model ContentStrategy {
+  id                       String @id @default(uuid())
+  keyword_id               String @unique
+  blog_topics              Json? // Array of objects
+  service_pages            Json? // Array of objects
+  cannibalization_warnings Json? // Array of objects
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword Keyword @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+}
+
+model AnalysisJob {
+  id            String    @id @default(uuid())
+  project_id    String
+  keyword_id    String
+  status        String    @default("pending") // pending, collecting_data, analyzing, awaiting_user_decision, completed, failed
+  current_step  String?
+  progress      Int       @default(0)
+  started_at    DateTime  @default(now())
+  completed_at  DateTime?
+  error_message String?
+
+  project         Project                 @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  keyword         Keyword                 @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  recommendations ContentRecommendation[]
+}
+
+model KeywordMetrics {
+  id                 String   @id @default(uuid())
+  keyword_id         String
+  search_volume      Int?
+  keyword_difficulty Float?
+  competition        Float?
+  cpc                Float?
+  trend              Json?
+  provider           String
+  data_status        String // available, unavailable, error
+  retrieved_at       DateTime @default(now())
+
+  keyword Keyword @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+}
+
+model RawProviderResponse {
+  id               String   @id @default(uuid())
+  keyword_id       String
+  provider_name    String
+  endpoint         String
+  request_payload  Json?
+  response_payload Json?
+  status_code      Int?
+  created_at       DateTime @default(now())
+
+  keyword Keyword @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+}
+
+model ContentRecommendation {
+  id              String @id @default(uuid())
+  keyword_id      String @unique
+  analysis_job_id String
+  content_type    String // "landing_page" or "blog"
+
+  // AI Generated Data
+  primary_topic      Json // { title, reason, search_intent, opportunity, website_relevance, content_gap, cannibalization_risk }
+  alternative_topics Json // Array of { title }
+
+  // User Selection
+  selected_topic        String?
+  selected_content_type String?
+  user_selected_at      DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword      Keyword     @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  analysis_job AnalysisJob @relation(fields: [analysis_job_id], references: [id], onDelete: Cascade)
+}
+
+model Phase1Job {
+  id            String    @id @default(uuid())
+  project_id    String
+  keyword_id    String    @unique
+  status        String    @default("pending") // pending, generating, awaiting_user_decision, completed, failed
+  progress      Int       @default(0)
+  started_at    DateTime  @default(now())
+  completed_at  DateTime?
+  error_message String?
+
+  project    Project                  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  keyword    Keyword                  @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  page_setup PageSetupRecommendation?
+}
+
+model PageSetupRecommendation {
+  id            String @id @default(uuid())
+  keyword_id    String @unique
+  phase1_job_id String @unique
+
+  // AI Recommendations
+  recommended_url              String?
+  recommended_meta_title       String?
+  recommended_meta_description String?
+  url_score                    Int?
+  url_issues                   Json?
+  cannibalization_status       String?
+  cannibalization_conflicts    Json?
+  decision                     String? // CREATE_NEW_PAGE | OPTIMIZE_EXISTING_PAGE
+
+  // User Approvals
+  approved_url              String?
+  approved_meta_title       String?
+  approved_meta_description String?
+  approved_by_user          Boolean   @default(false)
+  approved_at               DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword    Keyword   @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  phase1_job Phase1Job @relation(fields: [phase1_job_id], references: [id], onDelete: Cascade)
+}
+
+model Phase1_2Job {
+  id            String    @id @default(uuid())
+  project_id    String
+  keyword_id    String    @unique
+  status        String    @default("pending") // pending, crawling, analyzing, awaiting_user_decision, completed, failed
+  progress      Int       @default(0)
+  started_at    DateTime  @default(now())
+  completed_at  DateTime?
+  error_message String?
+
+  project             Project             @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  keyword             Keyword             @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  competitor_analysis CompetitorAnalysis?
+}
+
+model SerpSnapshot {
+  id           String   @id @default(uuid())
+  keyword_id   String
+  region       String
+  language     String
+  device       String   @default("desktop")
+  provider     String
+  retrieved_at DateTime @default(now())
+  raw_json     Json // The raw SERP payload
+
+  keyword Keyword @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+}
+
+model CompetitorAnalysis {
+  id              String @id @default(uuid())
+  keyword_id      String @unique
+  phase1_2_job_id String @unique
+
+  // AI Outputs
+  our_page_baseline    Json? // Baseline generated in Step 5
+  comparison_table     Json? // Table data generated in Step 11
+  topic_gaps           Json? // Array of { topic, priority, reason, competitors }
+  unique_opportunities Json? // Array of { opportunity, reason }
+  final_strategy       Json? // { well_done, missing, must_cover, different, not_copy, depth, structure, faq, links, trust }
+
+  // User Approvals
+  approved_strategy Boolean   @default(false)
+  approved_at       DateTime?
+  user_changes      Json? // Any manual overrides by the user
+
+  // New Advanced Phase 1.2 Fields
+  top_10_patterns        Json? 
+  topic_matrix           Json? 
+  keyword_gaps           Json? 
+  entity_gaps            Json? 
+  content_gaps           Json? 
+  our_website_advantages Json? 
+  internal_link_strategy Json? 
+  trust_strategy         Json? 
+  score                  Json? 
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword          Keyword              @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  phase1_2_job     Phase1_2Job          @relation(fields: [phase1_2_job_id], references: [id], onDelete: Cascade)
+  competitor_pages CompetitorPageData[]
+}
+
+model CompetitorPageData {
+  id          String @id @default(uuid())
+  analysis_id String
+
+  // SERP Info
+  rank        Int
+  domain      String
+  url         String
+  title       String?
+  snippet     String?
+  result_type String  @default("organic")
+
+  // Crawl & Extract
+  status_code     Int?
+  on_page_metrics Json? // Raw metrics (word_count, H1, H2, internal_links, images, etc.)
+
+  // AI Analysis (Content Structure)
+  content_structure Json? // { page_type, primary_topic, search_intent, major_sections, faq_coverage, cta_strategy }
+  summary           Json? // { strengths, weaknesses, gaps }
+
+  // New Advanced Phase 1.2 Fields
+  topics         Json?
+  keywords       Json?
+  entities       Json?
+  strengths      Json?
+  weaknesses     Json?
+  freshness      Json?
+  trust_signals  Json?
+  schema         Json?
+
+  retrieved_at DateTime @default(now())
+
+  analysis CompetitorAnalysis @relation(fields: [analysis_id], references: [id], onDelete: Cascade)
+}
+
+model Phase1_3Job {
+  id            String    @id @default(uuid())
+  project_id    String
+  keyword_id    String    @unique
+  status        String    @default("pending") // pending, generating, awaiting_user_decision, completed, failed
+  progress      Int       @default(0)
+  current_step  String?
+  started_at    DateTime  @default(now())
+  completed_at  DateTime?
+  error_message String?
+
+  project           Project           @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  keyword           Keyword           @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  content_blueprint ContentBlueprint?
+}
+
+model ContentBlueprint {
+  id              String @id @default(uuid())
+  keyword_id      String @unique
+  phase1_3_job_id String @unique
+
+  // AI Outputs
+  search_intent            Json? // { primary_intent, secondary_intent, confidence, evidence }
+  primary_keyword          String?
+  secondary_keywords       Json? // Array of strings
+  entities                 Json? // Array of strings
+  h1                       Json? // { heading, reason, primary_keyword }
+  sections                 Json? // Array of { type, heading, purpose, keywords, entities, intent, competitor_evidence, content_gap, priority, recommended_depth }
+  faqs                     Json? // Array of { question, intent, priority, reason }
+  internal_links           Json? // Array of { source_page, target_page, suggested_anchor_topic, reason, priority }
+  external_references      Json? // Array of { recommended_source_type, section, reason }
+  trust_elements           Json? // Array of strings
+  content_depth            Json? // { estimated_content_depth, reasoning, minimum_required_sections }
+  cannibalization          Json? // { status, conflicting_URLs, affected_keywords, recommendation }
+  differentiation_strategy Json? // Array of strings
+
+  // User Approvals
+  approved_blueprint Boolean   @default(false)
+  approved_at        DateTime?
+  user_changes       Json? // Any manual overrides by the user
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword      Keyword     @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  phase1_3_job Phase1_3Job @relation(fields: [phase1_3_job_id], references: [id], onDelete: Cascade)
+}
+
+model Phase1_4Job {
+  id              String    @id @default(uuid())
+  project_id      String
+  keyword_id      String    @unique
+  status          String    @default("pending") // pending, generating, awaiting_review, completed, failed
+  progress        Int       @default(0)
+  current_section String?
+  started_at      DateTime  @default(now())
+  completed_at    DateTime?
+  error_message   String?
+
+  project       Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  keyword       Keyword       @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  content_draft ContentDraft?
+}
+
+model ContentDraft {
+  id              String @id @default(uuid())
+  keyword_id      String @unique
+  phase1_4_job_id String @unique
+
+  content_id       String  @default(uuid())
+  keyword          String?
+  topic            String?
+  content_type     String?
+  url              String?
+  meta_title       String?
+  meta_description String?
+  h1               String?
+  sections         Json? // Array of { section_id, heading, content, section_type, keywords_used, entities_used, internal_links, external_sources, generated_at, generation_model, edited_by_user, version, previous_versions }
+  faqs             Json? // Array of objects similar to sections
+  internal_links   Json?
+  external_sources Json?
+  cta              Json? // object with CTA details
+  trust_elements   Json? // array of trust elements
+  word_count       Int     @default(0)
+
+  status             String    @default("draft") // draft, approved
+  approved_at        DateTime?
+  approved_by        String?
+  generation_version Int       @default(1)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword_rel  Keyword     @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+  phase1_4_job Phase1_4Job @relation(fields: [phase1_4_job_id], references: [id], onDelete: Cascade)
+}
+
+model AIUsage {
+  id           String   @id @default(uuid())
+  provider     String
+  model        String
+  phase        String?
+  operation    String?
+  status       String   // success, failure, rate_limit, quota_exceeded
+  errorCode    String?
+  inputTokens  Int?
+  outputTokens Int?
+  totalTokens  Int?
+  createdAt    DateTime @default(now())
+
+  @@index([provider, createdAt])
+  @@index([phase, createdAt])
+  @@index([status, createdAt])
+}
+
+model AICache {
+  id         String    @id @default(uuid())
+  cacheKey   String    @unique
+  provider   String
+  model      String
+  operation  String
+  phase      String?
+  result     Json
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([operation, createdAt])
+  @@index([phase, createdAt])
+  @@index([expiresAt])
+}
+
+model ContentTypeRecommendation {
+  id              String @id @default(uuid())
+  keyword_id      String @unique
+  
+  // Real observable data inputs
+  serp_intent       String 
+  serp_page_types   Json // Array of { url, type: 'blog'|'service_page'|'ecom'|'other' }
+  website_alignment String 
+
+  // Deterministic Scores
+  blog_score          Int
+  service_page_score  Int
+
+  // Recommendation
+  recommended_type  String? // 'blog' or 'landing_page' or null if insufficient
+  reason            String // Deterministic explanation
+  confidence        String?
+  serp_status       String?
+
+  // User Selection
+  approved_type     String? // 'blog' or 'landing_page'
+  approved_at       DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  keyword      Keyword     @relation(fields: [keyword_id], references: [id], onDelete: Cascade)
+}
