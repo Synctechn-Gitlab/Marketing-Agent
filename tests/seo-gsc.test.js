@@ -10,6 +10,11 @@ vi.mock('@/lib/prisma', () => ({
   }
 }));
 
+vi.mock('@/lib/auth', () => ({
+  requireProjectAccess: vi.fn().mockResolvedValue({ user: { id: 'test-user' } }),
+  requireAuthenticatedUser: vi.fn().mockResolvedValue({ user: { id: 'test-user' } }),
+}));
+
 describe('GSC Integration & Encryption', () => {
   beforeEach(() => {
     vi.resetAllMocks();

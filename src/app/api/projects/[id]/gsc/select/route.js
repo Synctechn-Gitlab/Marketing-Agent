@@ -1,8 +1,14 @@
+import { requireProjectAccess } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
 export async function POST(request, { params }) {
   try {
+
+    const _authParams = await params;
+    const authContext = await requireProjectAccess(_authParams.id);
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
     const resolvedParams = await params;
     const projectId = resolvedParams.id;
     if (!projectId) return NextResponse.json({ error: 'Missing projectId' }, { status: 400 });

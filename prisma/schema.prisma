@@ -7,6 +7,47 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password_hash String
+  created_at    DateTime @default(now())
+  
+  memberships OrganizationMember[]
+  sessions    Session[]
+}
+
+model Session {
+  id          String   @id @default(uuid())
+  user_id     String
+  token_hash  String   @unique
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model Organization {
+  id         String   @id @default(uuid())
+  name       String
+  created_at DateTime @default(now())
+
+  members   OrganizationMember[]
+  projects  Project[]
+}
+
+model OrganizationMember {
+  id              String @id @default(uuid())
+  user_id         String
+  organization_id String
+  role            String @default("owner") // owner, admin, member
+
+  user         User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, organization_id])
+}
+
 model Project {
   id                String   @id @default(uuid())
   project_name      String
@@ -15,8 +56,11 @@ model Project {
   target_region     String
   target_language   String
   status            String   @default("pending")
+  organization_id   String
   created_at        DateTime @default(now())
   updated_at        DateTime @updatedAt
+
+  organization    Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
 
   verifications   WebsiteVerification[]
   crawl_jobs      CrawlJob[]
@@ -38,10 +82,12 @@ model GoogleSearchConsoleConnection {
   project_id              String    @unique
   gsc_property_id         String?
   connection_status       String    @default("pending") // pending, connected_pending_selection, connected, disconnected, expired
+  google_account_id       String?
   google_account_email    String?
   encrypted_access_token  String?
   encrypted_refresh_token String?
   token_expiry            DateTime?
+  scopes                  String?
   connected_at            DateTime?
   last_sync_at            DateTime?
 

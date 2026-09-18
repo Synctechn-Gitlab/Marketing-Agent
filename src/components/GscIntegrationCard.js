@@ -146,6 +146,29 @@ export default function GscIntegrationCard({ projectId }) {
     }
   };
 
+  const handleDisconnect = async () => {
+    if (!confirm('Are you sure you want to disconnect Google Search Console? Your historical analytics will be preserved.')) return;
+    try {
+      setError('');
+      setSyncing(true);
+      const res = await fetch(`/api/projects/${projectId}/gsc/disconnect`, { method: 'POST' });
+      if (res.ok) {
+        setStatus('disconnected');
+        setConnection(null);
+        setProperties([]);
+        setSelectedProperty('');
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to disconnect');
+      }
+    } catch (err) {
+      console.error(err);
+      setError('Error disconnecting');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   if (status === 'loading') {
     return <div className={`${styles.card} glass`}>Loading Google Search Console data...</div>;
   }
@@ -207,6 +230,14 @@ export default function GscIntegrationCard({ projectId }) {
               </p>
             </div>
             <div className={styles.buttonGroup}>
+              <button 
+                onClick={handleDisconnect} 
+                disabled={syncing} 
+                className={styles.secondaryButton}
+                style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}
+              >
+                Disconnect
+              </button>
               <button 
                 onClick={() => handleSync('incremental')} 
                 disabled={syncing} 

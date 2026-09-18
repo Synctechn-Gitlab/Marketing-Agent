@@ -2,7 +2,11 @@ import { google } from 'googleapis';
 import { prisma } from '../prisma.js';
 import { encrypt, decrypt } from '../encryption.js';
 
-const SCOPES = ['https://www.googleapis.com/auth/webmasters.readonly'];
+const SCOPES = [
+  'https://www.googleapis.com/auth/webmasters.readonly',
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile'
+];
 
 export function getOAuthClient() {
   return new google.auth.OAuth2(
@@ -12,19 +16,24 @@ export function getOAuthClient() {
   );
 }
 
-export function generateAuthUrl(projectId) {
+export function generateAuthUrl(state) {
   const oauth2Client = getOAuthClient();
   return oauth2Client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent', // Force consent to ensure we get a refresh token
     scope: SCOPES,
-    state: projectId
+    state: state
   });
 }
 
 export async function exchangeCodeForTokens(code, projectId) {
   const oauth2Client = getOAuthClient();
   const { tokens } = await oauth2Client.getToken(code);
+  oauth2Client.setCredentials(tokens);
+
+  // Fetch Google User Info
+  const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
+  const userInfo = await oauth2.userinfo.get();
   
   await prisma.googleSearchConsoleConnection.upsert({
     where: { project_id: projectId },
@@ -33,6 +42,9 @@ export async function exchangeCodeForTokens(code, projectId) {
       encrypted_refresh_token: tokens.refresh_token ? encrypt(tokens.refresh_token) : undefined,
       token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
       connection_status: 'connected_pending_selection',
+      google_account_id: userInfo.data.id,
+      google_account_email: userInfo.data.email,
+      scopes: tokens.scope,
       connected_at: new Date()
     },
     create: {
@@ -41,6 +53,9 @@ export async function exchangeCodeForTokens(code, projectId) {
       encrypted_refresh_token: tokens.refresh_token ? encrypt(tokens.refresh_token) : null,
       token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
       connection_status: 'connected_pending_selection',
+      google_account_id: userInfo.data.id,
+      google_account_email: userInfo.data.email,
+      scopes: tokens.scope,
       connected_at: new Date()
     }
   });

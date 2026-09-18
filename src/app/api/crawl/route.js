@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { runCrawlJob } from '@/lib/seo/crawler';
+import { requireProjectAccess, requireAuthenticatedUser } from '@/lib/auth';
 import { z } from 'zod';
 
 const configSchema = z.object({
@@ -18,6 +19,9 @@ export async function POST(request) {
     if (!project_id || !start_url) {
       return NextResponse.json({ error: 'project_id and start_url are required' }, { status: 400 });
     }
+
+    const authContext = await requireProjectAccess(project_id);
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
 
     const configValidation = configSchema.safeParse(config || {});
     if (!configValidation.success) {
@@ -61,10 +65,17 @@ export async function GET(request) {
         include: { crawled_pages: true }
       });
       if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+      
+      const authContext = await requireProjectAccess(job.project_id);
+      if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
       return NextResponse.json({ data: job }, { status: 200 });
     }
 
     if (project_id) {
+      const authContext = await requireProjectAccess(project_id);
+      if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
       // Return list of jobs for a project
       const jobs = await prisma.crawlJob.findMany({ 
         where: { project_id },

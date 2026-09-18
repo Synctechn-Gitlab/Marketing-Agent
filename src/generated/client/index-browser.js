@@ -120,6 +120,34 @@ exports.Prisma.TransactionIsolationLevel = makeStrictEnum({
   Serializable: 'Serializable'
 });
 
+exports.Prisma.UserScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  password_hash: 'password_hash',
+  created_at: 'created_at'
+};
+
+exports.Prisma.SessionScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  token_hash: 'token_hash',
+  expires_at: 'expires_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.OrganizationScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  created_at: 'created_at'
+};
+
+exports.Prisma.OrganizationMemberScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  organization_id: 'organization_id',
+  role: 'role'
+};
+
 exports.Prisma.ProjectScalarFieldEnum = {
   id: 'id',
   project_name: 'project_name',
@@ -128,6 +156,7 @@ exports.Prisma.ProjectScalarFieldEnum = {
   target_region: 'target_region',
   target_language: 'target_language',
   status: 'status',
+  organization_id: 'organization_id',
   created_at: 'created_at',
   updated_at: 'updated_at'
 };
@@ -137,10 +166,12 @@ exports.Prisma.GoogleSearchConsoleConnectionScalarFieldEnum = {
   project_id: 'project_id',
   gsc_property_id: 'gsc_property_id',
   connection_status: 'connection_status',
+  google_account_id: 'google_account_id',
   google_account_email: 'google_account_email',
   encrypted_access_token: 'encrypted_access_token',
   encrypted_refresh_token: 'encrypted_refresh_token',
   token_expiry: 'token_expiry',
+  scopes: 'scopes',
   connected_at: 'connected_at',
   last_sync_at: 'last_sync_at'
 };
@@ -614,6 +645,10 @@ exports.Prisma.JsonNullValueFilter = {
 
 
 exports.Prisma.ModelName = {
+  User: 'User',
+  Session: 'Session',
+  Organization: 'Organization',
+  OrganizationMember: 'OrganizationMember',
   Project: 'Project',
   GoogleSearchConsoleConnection: 'GoogleSearchConsoleConnection',
   WebsiteVerification: 'WebsiteVerification',

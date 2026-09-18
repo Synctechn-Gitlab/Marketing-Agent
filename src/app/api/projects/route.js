@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { projectSchema, normalizeDomain } from '@/lib/seo/validations';
 import { verifyWebsite } from '@/lib/seo/verifier';
+import { requireAuthenticatedUser } from '@/lib/auth';
 
 /**
  * @swagger
@@ -39,6 +40,11 @@ import { verifyWebsite } from '@/lib/seo/verifier';
  */
 export async function POST(request) {
   try {
+    const authContext = await requireAuthenticatedUser();
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
+    const user = authContext.user;
+
     const body = await request.json();
 
     const validationResult = projectSchema.safeParse(body);
@@ -60,6 +66,16 @@ export async function POST(request) {
       );
     }
 
+    // Assign project to the user's first organization
+    const membership = await prisma.organizationMember.findFirst({
+      where: { user_id: user.id },
+      orderBy: { id: 'asc' }
+    });
+
+    if (!membership) {
+      return NextResponse.json({ error: 'User does not belong to any organization' }, { status: 403 });
+    }
+
     const newProject = await prisma.project.create({
       data: {
         project_name,
@@ -67,6 +83,7 @@ export async function POST(request) {
         normalized_domain,
         target_region,
         target_language,
+        organization_id: membership.organization_id,
       },
     });
 
@@ -125,10 +142,26 @@ export async function POST(request) {
  */
 export async function GET(request) {
   try {
+    const authContext = await requireAuthenticatedUser();
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
+    const user = authContext.user;
+
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
 
-    const whereClause = status ? { status } : {};
+    // Find all organizations the user belongs to
+    const memberships = await prisma.organizationMember.findMany({
+      where: { user_id: user.id },
+    });
+    const orgIds = memberships.map(m => m.organization_id);
+
+    const whereClause = {
+      organization_id: { in: orgIds }
+    };
+    if (status) {
+      whereClause.status = status;
+    }
 
     const projects = await prisma.project.findMany({
       where: whereClause,

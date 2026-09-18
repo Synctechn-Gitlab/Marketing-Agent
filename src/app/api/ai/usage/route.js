@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAuthenticatedUser } from '@/lib/auth';
 import { 
   getAIUsageSummary, 
   getAIUsageByProvider, 
@@ -11,6 +12,9 @@ import {
 
 export async function GET(request) {
   try {
+    const authContext = await requireAuthenticatedUser();
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period');
     const startDate = searchParams.get('startDate');

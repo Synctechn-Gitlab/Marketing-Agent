@@ -1,10 +1,12 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import ProjectList from '@/components/ProjectList';
 import CreateProjectModal from '@/components/CreateProjectModal';
 import styles from './page.module.css';
 
 export default function Dashboard() {
+  const router = useRouter();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -16,6 +18,10 @@ export default function Dashboard() {
   const fetchProjects = async () => {
     try {
       const res = await fetch('/api/projects');
+      if (res.status === 401) {
+        router.push('/login');
+        return;
+      }
       const data = await res.json();
       if (res.ok) {
         setProjects(data.data);
@@ -31,10 +37,18 @@ export default function Dashboard() {
     setProjects(prev => [newProject, ...prev]);
   };
 
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
+  };
+
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h2 className={styles.title}>Projects</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <h2 className={styles.title}>Projects</h2>
+          <button onClick={handleLogout} style={{ padding: '4px 8px', fontSize: '0.875rem', border: '1px solid #ccc', borderRadius: '4px', cursor: 'pointer' }}>Logout</button>
+        </div>
         <button 
           className={styles.createButton}
           onClick={() => setIsModalOpen(true)}

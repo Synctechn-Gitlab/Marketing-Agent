@@ -1,3 +1,4 @@
+import { requireProjectAccess } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { processPhase1_3Job } from '@/lib/seo/phase1-3';
@@ -6,6 +7,11 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request, { params }) {
   try {
+
+    const _authParams = await params;
+    const authContext = await requireProjectAccess(_authParams.id);
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
     const resolvedParams = await params;
     const { id: projectId, keywordId } = resolvedParams;
 
@@ -29,6 +35,11 @@ export async function GET(request, { params }) {
 
 export async function POST(request, { params }) {
   try {
+
+    const _authParams = await params;
+    const authContext = await requireProjectAccess(_authParams.id);
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
     const resolvedParams = await params;
     const { id: projectId, keywordId } = resolvedParams;
 

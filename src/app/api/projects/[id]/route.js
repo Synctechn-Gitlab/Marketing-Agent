@@ -1,3 +1,4 @@
+import { requireProjectAccess } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { projectUpdateSchema, normalizeDomain } from '@/lib/seo/validations';
@@ -27,6 +28,11 @@ import { projectUpdateSchema, normalizeDomain } from '@/lib/seo/validations';
  */
 export async function GET(request, { params }) {
   try {
+
+    const _authParams = await params;
+    const authContext = await requireProjectAccess(_authParams.id);
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
     const { id } = params;
 
     const project = await prisma.project.findUnique({
@@ -92,6 +98,11 @@ export async function GET(request, { params }) {
  */
 export async function PUT(request, { params }) {
   try {
+
+    const _authParams = await params;
+    const authContext = await requireProjectAccess(_authParams.id);
+    if (authContext.error) return NextResponse.json({ error: authContext.error }, { status: authContext.status });
+
     const { id } = params;
     const body = await request.json();
 
